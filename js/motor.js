@@ -45,14 +45,19 @@ function conRelieve(m, freq, amp, tono) {
 
 // Acabados de superficie. freq está en "unidades de célula" (modelo de radio ~1.7) y se reescala
 // con el tamaño de cada módulo. amp = fuerza del relieve; tono = variación de color.
+// El volumen y el detalle vienen de la GEOMETRÍA (crestas, membranas, cromatina), no de
+// textura sobre la superficie. Por eso amp=0 (sin relieve/bump, que se veía rasposo y falso)
+// en casi todo; el relieve solo queda, muy fino y suave, en lo que de verdad es granular
+// (nucléolo, cromatina), y como variación de color, nunca como rugosidad de normal.
+// tono solo en objetos pequeños: en superficies grandes se veía como mosaico de bloques.
 export const ACABADOS = {
-  liso:     { rugosidad: 0.42, barniz: 0.35, brillo: 0,   freq: 16, amp: 0.22, tono: 0.14 },
-  humedo:   { rugosidad: 0.3,  barniz: 0.7,  brillo: 0,   freq: 12, amp: 0.3,  tono: 0.18 },
-  membrana: { rugosidad: 0.55, barniz: 0.25, brillo: 0.7, freq: 7,  amp: 0.45, tono: 0.22 },
-  granular: { rugosidad: 0.8,  barniz: 0.05, brillo: 0,   freq: 75, amp: 1.1,  tono: 0.5 },
-  rugoso:   { rugosidad: 0.7,  barniz: 0.1,  brillo: 0.3, freq: 34, amp: 0.7,  tono: 0.3 },
-  fibroso:  { rugosidad: 0.6,  barniz: 0.2,  brillo: 0.4, freq: 40, amp: 0.5,  tono: 0.25 },
-  cristal:  { rugosidad: 0.18, barniz: 0.9,  brillo: 0,   freq: 10, amp: 0.08, tono: 0.05 },
+  liso:     { rugosidad: 0.5,  barniz: 0.15, brillo: 0,    freq: 16, amp: 0, tono: 0 },
+  humedo:   { rugosidad: 0.32, barniz: 0.6,  brillo: 0.25, freq: 12, amp: 0, tono: 0 },
+  membrana: { rugosidad: 0.4,  barniz: 0.35, brillo: 0.5,  freq: 7,  amp: 0, tono: 0 },
+  granular: { rugosidad: 0.72, barniz: 0.05, brillo: 0,    freq: 95, amp: 0, tono: 0.28 },
+  rugoso:   { rugosidad: 0.58, barniz: 0.12, brillo: 0.12, freq: 44, amp: 0, tono: 0.08 },
+  fibroso:  { rugosidad: 0.5,  barniz: 0.22, brillo: 0.35, freq: 40, amp: 0, tono: 0 },
+  cristal:  { rugosidad: 0.15, barniz: 0.85, brillo: 0,    freq: 10, amp: 0, tono: 0 },
 };
 
 export function crearMotor(contenedor) {
