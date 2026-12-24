@@ -1,10 +1,10 @@
 // Service worker: guarda la app para usarla sin internet y la actualiza sola.
 // IMPORTANTE: incrementa VERSION en cada entrega para que los dispositivos reciban los cambios.
-const VERSION = 'atlas3d-v0.12.1';
+const VERSION = 'atlas3d-v0.13.0';
 const NUCLEO = [
   './', './index.html', './manifest.webmanifest', './css/estilos.css',
   './js/main.js', './js/herramientas.js', './js/motor.js', './js/modulos.js', './js/recursos.js', './js/ui.js',
-  './js/store.js', './js/catalogo.js', './js/animacion.js', './js/modulos/celula.js', './js/modulos/membrana.js', './js/modulos/metabolismo.js', './js/modulos/genetica.js', './js/modulos/biomoleculas.js', './js/modulos/micro.js', './js/modulos/neurona.js', './js/modulos/sarcomero.js', './js/modulos/nefrona.js', './js/modulos/alveolo.js', './js/modulos/tegumentario.js', './js/modulos/sangre_inmune.js', './js/modulos/eje_hipofisis.js', './js/punnett.js', './js/iconos.js', './js/examen.js',
+  './js/store.js', './js/catalogo.js', './js/animacion.js', './js/formas.js', './js/modulos/celula.js', './js/modulos/membrana.js', './js/modulos/metabolismo.js', './js/modulos/genetica.js', './js/modulos/biomoleculas.js', './js/modulos/micro.js', './js/modulos/neurona.js', './js/modulos/sarcomero.js', './js/modulos/nefrona.js', './js/modulos/alveolo.js', './js/modulos/tegumentario.js', './js/modulos/sangre_inmune.js', './js/modulos/eje_hipofisis.js', './js/punnett.js', './js/iconos.js', './js/examen.js',
   './datos/celula.json', './datos/membrana.json', './datos/metabolismo.json', './datos/genetica.json', './datos/biomoleculas.json', './datos/micro.json', './datos/neurona.json', './datos/sarcomero.json', './datos/nefrona.json', './datos/alveolo.json', './datos/tegumentario.json', './datos/sangre_inmune.json', './datos/eje_hipofisis.json', './modelos/membrana_proteinas.glb', './iconos/icono-192.png', './iconos/icono-512.png',
 ];
 const EXTERNOS = [
@@ -13,6 +13,7 @@ const EXTERNOS = [
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js',
   'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/meshopt_decoder.module.js',
+  'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js',
 ];
 
 self.addEventListener('install', (e) => {

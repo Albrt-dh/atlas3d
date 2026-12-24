@@ -34,11 +34,13 @@ export async function activarModulo(id, motor) {
   }
   const datos = m.archivoDatos ? await cargarDatos(m.archivoDatos) : { estructuras: {} };
   const colorDe = (idE) => datos.estructuras[idE]?.color || '#c8c2ba';
+  const acabados = { ...(m.acabados || {}) }; // el módulo define el acabado de cada estructura
+  const acabadoDe = (idE) => datos.estructuras[idE]?.acabado || acabados[idE] || m.acabadoBase;
   const ctx = {
     THREE, motor, datos, raiz: motor.raiz, pedirRender: motor.pedirRender, anunciar: motor.anunciar, setRotulos: motor.rotulos,
     malla(geo, idE, padre = motor.raiz) {
       const o = new THREE.Mesh(geo, MATERIAL_TEMPORAL);
-      padre.add(o); motor.registrarEstructura(o, idE, colorDe(idE));
+      padre.add(o); motor.registrarEstructura(o, idE, colorDe(idE), acabadoDe(idE));
       return o;
     },
     instancias(geo, idE, matrices, padre = motor.raiz) {
@@ -46,7 +48,7 @@ export async function activarModulo(id, motor) {
       matrices.forEach((mt, i) => o.setMatrixAt(i, mt));
       o.instanceMatrix.needsUpdate = true;
       o.computeBoundingBox(); o.computeBoundingSphere();
-      padre.add(o); motor.registrarEstructura(o, idE, colorDe(idE));
+      padre.add(o); motor.registrarEstructura(o, idE, colorDe(idE), acabadoDe(idE));
       return o;
     },
   };

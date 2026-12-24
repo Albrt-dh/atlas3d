@@ -18,14 +18,16 @@ import moduloPiel from './modulos/tegumentario.js';
 import moduloSangre from './modulos/sangre_inmune.js';
 import moduloEje from './modulos/eje_hipofisis.js';
 
-const VERSION_APP = '0.12.1';
+const VERSION_APP = '0.13.0';
 
 [moduloCelula, moduloMembrana, moduloMetabolismo, moduloGenetica, moduloBiomoleculas, moduloMicro,
   moduloNeurona, moduloSarcomero, moduloNefrona, moduloAlveolo,
   moduloPiel, moduloSangre, moduloEje].forEach(registrarModulo);
 
 const motor = crearMotor(document.getElementById('visor'));
-motor.setModo(store.get('modo') || 'escultura');
+// v0.13: el modo Atlas (colores reales) pasa a ser el inicial; se reinicia una vez la preferencia guardada.
+if (store.get('revisionModo') !== 13) { store.set('modo', 'atlas'); store.set('revisionModo', 13); }
+motor.setModo(store.get('modo') || 'atlas');
 const ui = crearUI({ motor, disponibles: idsDisponibles(), alAbrirTema: abrirTema,
   alProceso: (id) => (id ? iniciarProceso(id) : detenerProceso()) });
 ui.setVersion(VERSION_APP);

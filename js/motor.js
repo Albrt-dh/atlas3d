@@ -1,24 +1,59 @@
 // Motor 3D: un solo renderer, render bajo demanda, materiales compartidos, selección.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const COLOR_SELECCION = new THREE.Color('#e0a526');
 
-// Textura matcap generada por código (sin imágenes externas): da el aspecto de escultura.
-function texturaMatcap(claro, medio, oscuro) {
-  const lienzo = document.createElement('canvas');
-  lienzo.width = lienzo.height = 256;
-  const g = lienzo.getContext('2d');
-  const base = g.createRadialGradient(104, 92, 8, 128, 128, 132);
-  base.addColorStop(0, claro); base.addColorStop(0.6, medio); base.addColorStop(1, oscuro);
-  g.fillStyle = base; g.fillRect(0, 0, 256, 256);
-  const brillo = g.createRadialGradient(92, 78, 0, 92, 78, 46);
-  brillo.addColorStop(0, 'rgba(255,255,255,0.5)'); brillo.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = brillo; g.fillRect(0, 0, 256, 256);
-  const t = new THREE.CanvasTexture(lienzo);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+// Relieve procedural en el shader: ruido 3D en coordenadas del objeto que perturba la normal
+// (bump mapping por derivadas de pantalla). No usa texturas ni UV, funciona con instancias.
+const GLSL_RELIEVE = `
+varying vec3 vPosRel;
+uniform float uRelFreq; uniform float uRelAmp; uniform float uRelTono;
+float hashRel(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float ruidoRel(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hashRel(i), hashRel(i + vec3(1,0,0)), f.x), mix(hashRel(i + vec3(0,1,0)), hashRel(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hashRel(i + vec3(0,0,1)), hashRel(i + vec3(1,0,1)), f.x), mix(hashRel(i + vec3(0,1,1)), hashRel(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+float fbmRel(vec3 p) { return ruidoRel(p) * 0.55 + ruidoRel(p * 2.07) * 0.3 + ruidoRel(p * 4.3) * 0.15; }
+vec3 normalRelieve(vec3 pos, vec3 n, float h, float cara) {
+  vec3 sx = dFdx(pos), sy = dFdy(pos);
+  vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+  float det = dot(sx, r1) * cara;
+  vec2 dh = vec2(dFdx(h), dFdy(h));
+  vec3 grad = sign(det) * (dh.x * r1 + dh.y * r2);
+  return normalize(abs(det) * n - grad);
+}`;
+
+function conRelieve(m, freq, amp, tono) {
+  m.userData.relieve = { uRelFreq: { value: freq }, uRelAmp: { value: amp }, uRelTono: { value: tono } };
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, m.userData.relieve);
+    sh.vertexShader = 'varying vec3 vPosRel;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vPosRel = position;');
+    sh.fragmentShader = GLSL_RELIEVE + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float hRelColor = fbmRel(vPosRel * uRelFreq * 0.45);
+        diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * hRelColor, uRelTono);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (uRelAmp > 0.0) normal = normalRelieve(-vViewPosition, normal, fbmRel(vPosRel * uRelFreq) * uRelAmp, faceDirection);`);
+  };
+  m.customProgramCacheKey = () => 'relieve';
+  return m;
+}
+
+// Acabados de superficie. freq está en "unidades de célula" (modelo de radio ~1.7) y se reescala
+// con el tamaño de cada módulo. amp = fuerza del relieve; tono = variación de color.
+export const ACABADOS = {
+  liso:     { rugosidad: 0.42, barniz: 0.35, brillo: 0,   freq: 16, amp: 0.22, tono: 0.14 },
+  humedo:   { rugosidad: 0.3,  barniz: 0.7,  brillo: 0,   freq: 12, amp: 0.3,  tono: 0.18 },
+  membrana: { rugosidad: 0.55, barniz: 0.25, brillo: 0.7, freq: 7,  amp: 0.45, tono: 0.22 },
+  granular: { rugosidad: 0.8,  barniz: 0.05, brillo: 0,   freq: 75, amp: 1.1,  tono: 0.5 },
+  rugoso:   { rugosidad: 0.7,  barniz: 0.1,  brillo: 0.3, freq: 34, amp: 0.7,  tono: 0.3 },
+  fibroso:  { rugosidad: 0.6,  barniz: 0.2,  brillo: 0.4, freq: 40, amp: 0.5,  tono: 0.25 },
+  cristal:  { rugosidad: 0.18, barniz: 0.9,  brillo: 0,   freq: 10, amp: 0.08, tono: 0.05 },
+};
 
 export function crearMotor(contenedor) {
   const esMovil = matchMedia('(pointer: coarse)').matches;
@@ -28,6 +63,8 @@ export function crearMotor(contenedor) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, esMovil ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
   const lienzo = renderer.domElement;
   lienzo.setAttribute('aria-label', 'Visor del modelo 3D');
   contenedor.appendChild(lienzo);
@@ -41,10 +78,22 @@ export function crearMotor(contenedor) {
   const raiz = new THREE.Group();
   escena.add(raiz);
 
-  const matcaps = {
-    arcilla: texturaMatcap('#fdfaf5', '#cdc4b8', '#544c46'),
-    neutro: texturaMatcap('#ffffff', '#b9b9b9', '#333333'),
-  };
+  // Iluminación de estudio: entorno suave (reflejos), luz principal que sigue a la cámara
+  // (siempre se ve el relieve de frente) y contraluz para separar el contorno del fondo.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  escena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  escena.environmentIntensity = 0.55;
+  pmrem.dispose();
+  escena.add(new THREE.HemisphereLight(0xffffff, 0x6f645a, 0.55));
+  escena.add(camara);
+  const luzPrincipal = new THREE.DirectionalLight(0xfff6ec, 2.1);
+  luzPrincipal.position.set(-1.2, 1.6, 1.4);
+  camara.add(luzPrincipal, luzPrincipal.target);
+  luzPrincipal.target.position.set(0, 0, -3);
+  const contraluz = new THREE.DirectionalLight(0xdbe8ff, 1.1);
+  contraluz.position.set(1.5, 0.6, -2.2);
+  contraluz.target.position.set(0, 0, -3);
+  camara.add(contraluz, contraluz.target);
   const cacheMateriales = new Map();
   let modo = 'escultura';
   const estructuras = new Map(); // id -> { objetos: [], color, oculto }
@@ -58,17 +107,30 @@ export function crearMotor(contenedor) {
   const on = (ev, fn) => { (oyentes[ev] ||= []).push(fn); };
   const emitir = (ev, d) => oyentes[ev]?.forEach((fn) => fn(d));
 
-  // ---------- Materiales (uno compartido por modo + color + variante) ----------
+  // ---------- Materiales (uno compartido por modo + color + acabado + variante) ----------
   // Variantes: n normal, h resaltado, s seleccionado, t semitransparente (por estructura)
-  function material(color, variante) {
-    const clave = `${modo}|${color}|${variante}|${opacidad}`;
+  const COLOR_ARCILLA = '#e8dfd3';
+  function acabadoDe(e) {
+    const a = typeof e.acabado === 'object' ? e.acabado : null;
+    return { ...ACABADOS.liso, ...(ACABADOS[a?.tipo || e.acabado] || {}), ...(a || {}) };
+  }
+  function material(e, variante, conColores) {
+    const ac = acabadoDe(e);
+    const escala = 1.73 / modelo.radio;
+    const clave = `${modo}|${e.color}|${variante}|${opacidad}|${JSON.stringify(ac)}|${conColores}|${escala.toFixed(3)}`;
     let m = cacheMateriales.get(clave);
     if (m) return m;
-    const c = new THREE.Color(modo === 'escultura' ? '#ffffff' : color);
-    if (variante === 's') c.copy(COLOR_SELECCION);
-    else if (variante === 'h') c.lerp(COLOR_SELECCION, 0.35);
-    const usaArcilla = modo === 'escultura' && variante !== 's';
-    m = new THREE.MeshMatcapMaterial({ matcap: usaArcilla ? matcaps.arcilla : matcaps.neutro, color: c, side: THREE.DoubleSide });
+    const c = new THREE.Color(modo === 'escultura' ? COLOR_ARCILLA : e.color);
+    const emisivo = new THREE.Color(0x000000);
+    if (variante === 's') { c.lerp(COLOR_SELECCION, 0.55); emisivo.copy(COLOR_SELECCION).multiplyScalar(0.28); }
+    else if (variante === 'h') emisivo.copy(COLOR_SELECCION).multiplyScalar(0.14);
+    m = new THREE.MeshPhysicalMaterial({
+      color: c, emissive: emisivo, side: THREE.DoubleSide, vertexColors: conColores,
+      roughness: modo === 'escultura' ? Math.max(ac.rugosidad, 0.55) : ac.rugosidad,
+      metalness: 0, clearcoat: modo === 'escultura' ? 0.1 : ac.barniz, clearcoatRoughness: 0.35,
+      sheen: ac.brillo, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffffff),
+    });
+    conRelieve(m, ac.freq * escala, ac.amp, modo === 'escultura' ? ac.tono * 0.4 : ac.tono);
     const transparente = modo === 'rayosx' ? variante !== 's' : variante === 't' || (opacidad < 1 && variante !== 's');
     if (transparente) {
       m.transparent = true; m.depthWrite = false;
@@ -85,8 +147,8 @@ export function crearMotor(contenedor) {
 
   function pintar() {
     for (const [id, e] of estructuras) {
-      const m = material(e.color, id === seleccion ? 's' : id === resaltado ? 'h' : e.transparente ? 't' : 'n');
-      for (const o of e.objetos) { o.material = m; o.visible = !e.oculto; }
+      const v = id === seleccion ? 's' : id === resaltado ? 'h' : e.transparente ? 't' : 'n';
+      for (const o of e.objetos) { o.material = material(e, v, !!o.geometry.attributes.color); o.visible = !e.oculto; }
     }
     pedirRender();
   }
@@ -244,10 +306,10 @@ export function crearMotor(contenedor) {
   return {
     raiz, on, pedirRender, pintar, setCamara, enfocar, seleccionar,
     getSeleccion: () => seleccion,
-    registrarEstructura(obj, id, color) {
+    registrarEstructura(obj, id, color, acabado) {
       obj.userData.estructura = id;
       let e = estructuras.get(id);
-      if (!e) { e = { objetos: [], color, oculto: false }; estructuras.set(id, e); }
+      if (!e) { e = { objetos: [], color, acabado, oculto: false }; estructuras.set(id, e); }
       e.objetos.push(obj);
     },
     idsEstructuras: () => [...estructuras.keys()],
@@ -273,6 +335,7 @@ export function crearMotor(contenedor) {
     volar(objetivo, posicion) { volarA(objetivo.clone(), posicion.clone()); },
     setColorEstructura(id, color) { const e = estructuras.get(id); if (e) { e.color = color; pintar(); } },
     colorEstructura: (id) => estructuras.get(id)?.color,
+    setAcabado(id, acabado) { const e = estructuras.get(id); if (e) { e.acabado = acabado; pintar(); } },
     fov: () => camara.fov, // texto de la fase actual de un proceso (o null)
     animar(fn) { // fn(t) se llama cada cuadro mientras devuelva true; regresa la función para detenerla
       animaciones.add(fn); pedirRender();

@@ -1,6 +1,6 @@
 // Estado del usuario, persistido en localStorage (clave atlas3d-store)
 const CLAVE_STORE = 'atlas3d-store';
-const ESTADO_BASE = { tema: null, modo: 'escultura', ultimoModulo: 'celula', vistos: {}, totales: {} };
+const ESTADO_BASE = { tema: null, modo: 'atlas', ultimoModulo: 'celula', vistos: {}, totales: {} };
 
 function leerStore() {
   try { return { ...ESTADO_BASE, ...JSON.parse(localStorage.getItem(CLAVE_STORE) || '{}') }; }
