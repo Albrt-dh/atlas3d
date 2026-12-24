@@ -104,33 +104,37 @@ const moduloCelula = {
     ctx.malla(unir(piezasCromatina), 'cromatina', celula).position.copy(N);
 
     // ---------------- Retículo endoplásmico rugoso: PILA de cisternas junto al núcleo ----------------
-    // Cada cisterna es una lámina curva (cóncava hacia el núcleo), apiladas y con ribosomas en sus caras.
-    const outRER = V(-1, -0.12, -0.78).normalize();         // del núcleo hacia el frente visible
+    // Cada cisterna es una lámina ovalada curva (cóncava hacia el núcleo), apiladas junto a él,
+    // con ribosomas en sus caras. Más chicas que el núcleo y a un lado, para no encimarse.
+    const outRER = V(-1, -0.05, -0.5).normalize();          // del núcleo hacia el frente-lado visible
     const quatRER = mirarHacia(outRER);                     // +z local -> outRER
-    const baseRER = N.clone().addScaledVector(outRER, RN + 0.11);
+    const baseRER = N.clone().addScaledVector(outRER, RN + 0.1);
     const piezasRER = [], ribosomasRER = [];
-    const nCis = 4, W = 0.5, H = 0.4, gap = 0.05;
+    const nCis = 4, W = 0.34, H = 0.3, gap = 0.055;
     for (let i = 0; i < nCis; i++) {
       const onda = crearRuido(50 + i);
       const sup = (u, v) => {
-        const X = (u - 0.5) * W, Y = (v - 0.5) * H;
-        const Z = -0.42 * (X * X + Y * Y) + onda(u * 4, v * 4, i, 2) * 0.012;  // cóncava hacia el núcleo
+        const a = (u - 0.5) * 2, b = (v - 0.5) * 2;                                // silueta ovalada
+        const X = a * (W / 2) * Math.sqrt(Math.max(0, 1 - 0.55 * b * b));
+        const Y = b * (H / 2) * Math.sqrt(Math.max(0, 1 - 0.55 * a * a));
+        const Z = -1.0 * (X * X + Y * Y) + onda(u * 4, v * 4, i, 2) * 0.01;         // cóncava hacia el núcleo
         return { p: V(X, Y, Z), n: V(0, 0, 1) };
       };
-      const g = (u, v) => 0.0075 * perfil(u, 0.12) * perfil(v, 0.12) * (0.75 + 0.25 * Math.sin(u * 22 + v * 5));
-      const geo = lamina({ superficie: sup, grosor: g, nu: 30, nv: 24, tonoCara: 1, tonoBorde: 0.72 });
+      const g = (u, v) => 0.0072 * perfil(u, 0.16) * perfil(v, 0.16) * (0.8 + 0.2 * Math.sin(u * 20 + v * 5));
+      const geo = lamina({ superficie: sup, grosor: g, nu: 30, nv: 26, tonoCara: 1, tonoBorde: 0.72 });
       const m = matriz(baseRER.clone().addScaledVector(outRER, i * gap), quatRER);
       geo.applyMatrix4(m);
       piezasRER.push(geo);
       const caras = i >= nCis - 2 ? [1, -1] : [1];           // ribosomas sobre todo en las cisternas externas
-      for (let k = 0; k < 26; k++) {
-        const u = 0.08 + azar() * 0.84, vv = 0.08 + azar() * 0.84, s = sup(u, vv), lado = caras[k % caras.length];
+      for (let k = 0; k < 20; k++) {
+        const u = 0.14 + azar() * 0.72, vv = 0.14 + azar() * 0.72, s = sup(u, vv), lado = caras[k % caras.length];
         const lp = s.p.clone().addScaledVector(V(0, 0, 1), lado * (g(u, vv) + 0.006));
         ribosomasRER.push(matriz(lp.applyMatrix4(m)));
       }
     }
     ctx.malla(unir(piezasRER), 'rer', celula);
     ctx.instancias(geoRibosoma, 'ribosomas', ribosomasRER, celula);
+    colocados.push({ p: baseRER.clone().addScaledVector(outRER, (nCis * gap) / 2), r: 0.24 }); // reserva su volumen
 
     // ---------------- Retículo endoplásmico liso: red de túbulos pegada al RER ----------------
     const C_rel = baseRER.clone().addScaledVector(outRER, 0.14).add(V(0.12, -0.34, 0.12));
