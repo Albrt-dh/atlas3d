@@ -18,7 +18,7 @@ import moduloPiel from './modulos/tegumentario.js';
 import moduloSangre from './modulos/sangre_inmune.js';
 import moduloEje from './modulos/eje_hipofisis.js';
 
-const VERSION_APP = '0.13.1';
+const VERSION_APP = '0.14.0';
 
 [moduloCelula, moduloMembrana, moduloMetabolismo, moduloGenetica, moduloBiomoleculas, moduloMicro,
   moduloNeurona, moduloSarcomero, moduloNefrona, moduloAlveolo,

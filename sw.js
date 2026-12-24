@@ -1,6 +1,6 @@
 // Service worker: guarda la app para usarla sin internet y la actualiza sola.
 // IMPORTANTE: incrementa VERSION en cada entrega para que los dispositivos reciban los cambios.
-const VERSION = 'atlas3d-v0.13.1';
+const VERSION = 'atlas3d-v0.14.0';
 const NUCLEO = [
   './', './index.html', './manifest.webmanifest', './css/estilos.css',
   './js/main.js', './js/herramientas.js', './js/motor.js', './js/modulos.js', './js/recursos.js', './js/ui.js',

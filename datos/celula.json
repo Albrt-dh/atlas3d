@@ -71,6 +71,12 @@
       "nombre": "Centriolos", "latin": "Centriolum", "color": "#9a7a5a",
       "funcion": "Par de cilindros perpendiculares, cada uno con 9 tripletes de microtúbulos. Forman el centrosoma, que organiza el huso mitótico durante la división celular.",
       "claveExamen": "Patrón 9 × 3 de microtúbulos. Las células de plantas superiores no tienen centriolos."
+    },
+    "microtubulos": {
+      "nombre": "Microtúbulos", "latin": "Microtubuli", "color": "#8a7cc0",
+      "funcion": "Tubos huecos de tubulina α y β que forman parte del citoesqueleto. Dan forma a la célula, sirven de rieles para el transporte de vesículas y organelos, y forman el huso durante la división.",
+      "claveExamen": "Nacen del centrosoma. Los fármacos que los afectan incluyen la colchicina y los taxanos (quimioterapia).",
+      "clinica": "Los alcaloides de la vinca (vincristina) detienen la mitosis al impedir que se armen los microtúbulos del huso."
     }
   },
   "preguntas": [
